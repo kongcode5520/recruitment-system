@@ -24,7 +24,7 @@ py -3 start.py                               # 启动（waitress 多线程），
 **首次运行前先改数据库密码，再建库，最后启动服务：**
 
 1. 打开 `config.py`，把 `DB_CONFIG` 里的 `"password": "your_mysql_password"` 改成你自己 MySQL 的 root 口令。这一步不做，后面会报 `1045 Access denied`。若想连非本机数据库，同一处把 `host` / `port` / `user` 一并改掉。
-2. 执行 `python init_db.py`：脚本会自动创建 `recruitment` 库、12 张表和全部演示数据（库表不存在时是 `IF NOT EXISTS`，重复执行不会删表，但会重新灌演示数据）。漏掉这步直接启动会报 `1049 Unknown database` 或 `1146 Table doesn't exist`。**不需要手动建库。**
+2. 执行 `python init_db.py`：脚本会自动创建 `recruitment` 库、11 张表和全部演示数据（库表不存在时是 `IF NOT EXISTS`，重复执行不会删表，但会重新灌演示数据）。漏掉这步直接启动会报 `1049 Unknown database` 或 `1146 Table doesn't exist`。**不需要手动建库。**
 3. 执行 `py -3 start.py` 启动。前提是 MySQL 服务已启动。
 
 浏览器打开 <http://127.0.0.1:5000>。`start.py` 监听 `0.0.0.0`，同一局域网内
@@ -132,6 +132,7 @@ py -3 start.py                               # 启动（waitress 多线程），
 | FR-10 结果查询与通知 | `/student/my` `/student/publicity` `/student/notices` |
 | FR-11 统计报表 | `/admin` 按部门统计报名数、通过率、面试人数、录用数 |
 | FR-12 账号权限 | `/admin/users` **一个检索框按学号完成任命 / 调整部门 / 撤销权限 / 重置密码**（重置统一恢复为初始密码 `jxufe`，管理员不可指定）；所有角色可在右上角「修改密码」自助改密 |
+| **FR-14 全局智能分配（算法）** | `/admin/auto-match` 管理员触发的全局稳定匹配：解决双志愿重复录用，保证每人至多一部门、名额不超、匹配稳定；**可选模式**，不影响 FR-09 按部门发布 |
 
 ## 五、关键约束的落地方式（对应报告第四章）
 
@@ -157,6 +158,16 @@ py -3 start.py                               # 启动（waitress 多线程），
 | D6 面试评分表 | `scores` |
 | D7 录用结果表 | `results` |
 | 补充：账号 / 批次 / 通知 / 会话 | `users` / `batches` / `notices` / `sessions` |
+
+### FR-14 稳定匹配算法（加分项）
+
+针对"双志愿学生被两个部门重复录用"的真实缺陷，引入 **Gale–Shapley 延迟接受算法**
+（2012 年诺贝尔经济学奖成果）做全局一次性分配：学生按志愿顺序提议、部门按综合评分择优。
+
+- 算法实现：`matching.py`（纯函数，无外部依赖）
+- 单元测试：`python test_matching.py`（21 项断言，含稳定性 / 名额 / 志愿优先验证）
+- 设计文档：`docs/FR14-稳定匹配算法设计说明.md`、`docs/需求变更单-CR-001.md`、`docs/ADR-001-录用分配算法选型.md`
+- 使用：管理员导航「智能分配」→ 预览算法自检（阻塞对=0、名额无超限）→ 确认发布
 
 ## 七、自测
 

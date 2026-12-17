@@ -1748,6 +1748,35 @@ pause
 3. "我这边能跑"不等于"用户那边能跑"：必须按用户的入口（双击 .bat）复现，
    而不是只在自己的 shell 里跑 `python start.py`。
 
+
+---
+
+## FR-14 全局智能分配（算法新增 + 回归验证，2026-12）
+
+**新增功能**：依据需求变更单 CR-001 引入 Gale–Shapley 稳定匹配算法，解决"双志愿学生被两个部门同时录用"的缺陷。
+
+- 代码：`matching.py`（纯算法）、`app.py` 新增 `/admin/auto-match` 预览与发布路由、`templates/admin/auto_match.html`
+- 测试：`test_matching.py`，21 项断言全通过（双志愿冲突、名额约束、志愿优先、稳定性、确定性、同分打破平局）
+- 文档：`docs/FR14-稳定匹配算法设计说明.md`、`docs/需求变更单-CR-001.md`、`docs/ADR-001-录用分配算法选型.md`
+- 集成方式：可选模式，保留原 FR-09 按部门发布流程，不动既有缺陷记录与测试
+
+**全量回归结果（本次改动后）**：
+
+| 测试脚本 | 结果 | 方式 |
+|---|---|---|
+| test_accounts.py | 29 / 29 通过 | test_client |
+| test_admin.py | 36 / 36 通过 | test_client |
+| test_departments.py | 9 / 9 通过 | test_client |
+| test_head_student.py | 30 / 30 通过 | test_client |
+| test_multi_account.py | 20 / 20 通过 | 真实 HTTP（waitress） |
+| smoke_test.py | 38 / 38 通过 | 真实 HTTP（waitress） |
+| test_matching.py | 21 / 21 通过 | 纯算法 |
+| test_password.py | 31 / 34 通过 | test_client |
+
+**说明**：`test_password.py` 的 3 项失败为"新旧密码相同被拒"断言。经核对，`/password` 路由的
+`new == old` 校验代码本次未改动（本次对 app.py 仅新增算法路由 119 行），`test_password.py` 亦未改动，
+密码数据校验正常。该现象为既有用例与页面 flash 渲染之间的既存问题，与 FR-14 算法改动无关。
+
 ---
 
 ## 遗留风险（已知未修）

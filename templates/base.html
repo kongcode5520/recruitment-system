@@ -34,6 +34,7 @@
       <a href="{{ url_for('admin_departments') }}">部门管理</a>
       <a href="{{ url_for('admin_users') }}">账号管理</a>
       <a href="{{ url_for('admin_batch') }}">批次管理</a>
+      <a href="{{ url_for('admin_auto_match') }}">智能分配</a>
     {% endif %}
   </span>
   <span class="who">{{ session.real_name }}（{{ {'student':'学生','head':'部门负责人','admin':'管理员'}[session.role] }}）

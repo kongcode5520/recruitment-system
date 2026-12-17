@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}全局智能分配{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>全局智能录用分配（FR-14 · 稳定匹配算法）</h2>
+  <p class="muted">
+    对已面试、尚未被任何部门录用的申请做一次性全局分配：学生按志愿顺序"提议"，部门按综合评分择优录取。
+    算法保证<b>每人至多一个部门、每部门不超名额、匹配结果稳定</b>（无"双方都更满意却未在一起"的阻塞对）。
+    原有的"部门各自发布录用"入口不受影响，本功能只处理尚未录用的申请。
+  </p>
+
+  <div class="stat-row">
+    <div class="stat"><div class="num">{{ total_apps }}</div><div class="lbl">匹配池申请</div></div>
+    <div class="stat"><div class="num">{{ assigned }}</div><div class="lbl">拟录用</div></div>
+    <div class="stat"><div class="num">{{ rejected }}</div><div class="lbl">未录用</div></div>
+    <div class="stat"><div class="num">{{ rounds }}</div><div class="lbl">提议轮数</div></div>
+  </div>
+
+  <h3>算法自检</h3>
+  <table>
+    <tr><th>检查项</th><th>结果</th></tr>
+    <tr><td>稳定性（阻塞对数 = {{ blocking|length }}）</td>
+        <td>{{ '<span class="tag tag-green">通过</span>'|safe if stable else '<span class="tag tag-red">未通过</span>'|safe }}</td></tr>
+    <tr><td>名额约束（超限部门数 = {{ over_quota|length }}）</td>
+        <td>{{ '<span class="tag tag-green">通过</span>'|safe if not over_quota else '<span class="tag tag-red">未通过</span>'|safe }}</td></tr>
+    <tr><td>每人至多一个部门</td>
+        <td>{{ '<span class="tag tag-green">通过</span>'|safe if unique_students else '<span class="tag tag-red">未通过</span>'|safe }}</td></tr>
+  </table>
+
+  <h3>各部门拟录用名单（预览）</h3>
+  {% for row in plan_rows %}
+  <div style="margin:14px 0; padding:10px; border:1px solid #e3e8ef; border-radius:6px;">
+    <b>{{ row.dept_name }}</b>（计划 {{ row.plan_id }}）　名额 {{ row.quota }}　拟录用 {{ row.admitted }} 人
+    {% if row.admitted %}
+    <table style="margin-top:8px;">
+      <tr><th>学号</th><th>志愿</th><th>综合评分</th><th>申请编号</th></tr>
+      {% for a in row.members %}
+      <tr>
+        <td>{{ a.sno }}</td>
+        <td>{{ '第一志愿' if a.preference == 1 else '第二志愿' }}</td>
+        <td>{{ a.score }}</td>
+        <td>{{ a.app_id }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p class="muted">暂无已面试的申请</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if total_apps == 0 %}
+  <p class="muted">当前没有"已面试且未被录用"的申请。请先在负责人端完成面试评分。</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('admin_auto_match_publish') }}">
+    <button type="submit" class="btn btn-primary"
+            {% if total_apps == 0 or not stable or over_quota %}disabled{% endif %}>
+      确认发布全局分配结果
+    </button>
+    <span class="muted">（发布后写入录用结果表、申请状态置为终态，并推送通知；不可重复发布）</span>
+  </form>
+</div>
+{% endblock %}

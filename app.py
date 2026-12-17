@@ -24,6 +24,9 @@ from common import (ALLOWED_TRANSITIONS, STATUS_MAP, gen_app_id,
                     hash_password, notify, now_str, verify_password)
 from config import INITIAL_PASSWORD, PHOTO_EXTS, SECRET_KEY, UPLOAD_DIR
 from db import execute, get_conn, query
+# FR-14 全局智能分配：Gale-Shapley 稳定匹配（可选模式，独立于按部门发布流程）
+from matching import (Application, find_blocking_pairs, is_stable,
+                      quota_violations, stable_match)
 from session_store import MySqlSessionInterface
 
 app = Flask(__name__)
@@ -1210,6 +1213,122 @@ def admin_batch():
         "  (SELECT COUNT(*) FROM plans p WHERE p.batch_id=b.batch_id) AS plan_n "
         "FROM batches b ORDER BY b.batch_id DESC")
     return render_template("admin/batch.html", rows=rows)
+
+
+# ============================================================
+# 全局智能录用分配（FR-14 / 算法加分点）
+# 说明：这是**可选模式**。原有 /head/recruit/<id>/publish 按部门各自发布录用
+# 完全保留不动；本入口由管理员在统计页触发，一次性对所有"已面试且尚未被任何
+# 部门录用"的申请做全局稳定匹配，避免一个学生被两个部门重复录用、名额浪费。
+# ============================================================
+def _collect_match_pool():
+    """收集匹配池：已面试(status>=4)、未被发布过录用结果、且已有评分的申请。"""
+    pool = query(
+        "SELECT a.app_id, a.sno, a.plan_id, a.preference, "
+        "  ROUND(AVG(s.score), 2) AS avg_score "
+        "FROM applications a "
+        "JOIN scores s ON s.app_id = a.app_id "
+        "WHERE a.status >= 4 "
+        "  AND NOT EXISTS (SELECT 1 FROM results r WHERE r.app_id = a.app_id) "
+        "GROUP BY a.app_id, a.sno, a.plan_id, a.preference "
+        "HAVING COUNT(s.score_id) > 0")
+    quotas = {}
+    dept_names = {}
+    for row in query(
+            "SELECT p.plan_id, p.quota, d.dept_name FROM plans p "
+            "JOIN departments d ON d.dept_id = p.dept_id "
+            "WHERE p.status IN ('已发布','已停止')"):
+        quotas[row["plan_id"]] = row["quota"]
+        dept_names[row["plan_id"]] = row["dept_name"]
+    apps = [Application(a["app_id"], a["sno"], a["plan_id"],
+                        a["preference"], float(a["avg_score"])) for a in pool]
+    return apps, quotas, dept_names
+
+
+@app.route("/admin/auto-match")
+@login_required("admin")
+def admin_auto_match():
+    """全局智能分配预览（FR-14）：运行算法并展示拟录用名单、稳定性断言。"""
+    apps, quotas, dept_names = _collect_match_pool()
+    result = stable_match(apps, quotas)
+    blocking = find_blocking_pairs(apps, quotas, result)
+    over = quota_violations(result, quotas)
+    # 组装展示数据：按部门列出拟录用申请
+    app_by_id = {a.app_id: a for a in apps}
+    plan_rows = []
+    for pid in sorted(quotas):
+        members = [app_by_id[aid] for aid in result.by_plan.get(pid, [])]
+        members.sort(key=lambda a: a.rank_key())
+        plan_rows.append({
+            "plan_id": pid, "dept_name": dept_names.get(pid, pid),
+            "quota": quotas[pid], "admitted": len(members),
+            "members": members,
+        })
+    # 每人至多一部门（结果中 app_id 唯一即成立，这里再显式核对学号）
+    snos = list(result.assignments.keys())
+    unique_students = len(snos) == len(set(snos))
+    return render_template(
+        "admin/auto_match.html",
+        plan_rows=plan_rows, total_apps=len(apps),
+        assigned=len(result.assignments), rejected=len(result.rejected),
+        rounds=result.rounds, stable=(len(blocking) == 0),
+        blocking=blocking, over_quota=over, unique_students=unique_students)
+
+
+@app.route("/admin/auto-match/publish", methods=["POST"])
+@login_required("admin")
+def admin_auto_match_publish():
+    """确认发布全局分配结果：写 D7、状态→5、发通知（事务 + 幂等保护）。"""
+    apps, quotas, dept_names = _collect_match_pool()
+    result = stable_match(apps, quotas)
+    if not apps:
+        flash("匹配池为空：没有已面试且未录用的申请", "error")
+        return redirect(url_for("admin_auto_match"))
+    # 发布前重新校验三大性质，任一不满足即拒绝发布
+    blocking = find_blocking_pairs(apps, quotas, result)
+    if blocking or quota_violations(result, quotas):
+        flash("算法自检未通过（存在阻塞对或名额超限），已阻止发布", "error")
+        return redirect(url_for("admin_auto_match"))
+    app_by_id = {a.app_id: a for a in apps}
+    conn = get_conn()
+    try:
+        n_admit = 0
+        for sno, app_id in result.assignments.items():
+            a = app_by_id[app_id]
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO results (app_id, conclusion, published_time, confirmed_by) "
+                    "VALUES (%s,%s,%s,%s)",
+                    (app_id, "拟录用", now_str(), session["user_id"]))
+                cur.execute("UPDATE applications SET status=5 WHERE app_id=%s", (app_id,))
+            stu = query("SELECT user_id FROM students WHERE sno=%s", (sno,), one=True)
+            if stu:
+                notify(conn, stu["user_id"], "录用结果通知（全局智能分配）",
+                       f"你已被「{dept_names.get(a.plan_id, a.plan_id)}」拟录用，"
+                       f"综合评分 {a.score}（第 {a.preference} 志愿，申请 {app_id}）。")
+            n_admit += 1
+        # 落选申请也写入"未录用"并置终态，保证每条申请都有明确结论
+        for app_id in result.rejected:
+            a = app_by_id[app_id]
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO results (app_id, conclusion, published_time, confirmed_by) "
+                    "VALUES (%s,%s,%s,%s)",
+                    (app_id, "未录用", now_str(), session["user_id"]))
+                cur.execute("UPDATE applications SET status=5 WHERE app_id=%s", (app_id,))
+            stu = query("SELECT user_id FROM students WHERE sno=%s", (a.sno,), one=True)
+            if stu:
+                notify(conn, stu["user_id"], "录用结果通知（全局智能分配）",
+                       f"本次未被录用。你的综合评分 {a.score}，感谢参与，欢迎明年再来。")
+        conn.commit()
+        flash(f"全局智能分配完成：拟录用 {n_admit} 人、未录用 {len(result.rejected)} 人，"
+              f"阻塞对 0，名额无超限", "success")
+    except Exception:
+        conn.rollback()
+        flash("发布失败，已回滚，请重试", "error")
+    finally:
+        conn.close()
+    return redirect(url_for("admin_auto_match"))
 
 
 if __name__ == "__main__":
