@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}校园部门招新管理系统{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if session.user_id %}
+<nav class="topnav">
+  <span class="brand">校园部门招新管理系统</span>
+  <span class="links">
+    {% if session.role == 'student' %}
+      <a href="{{ url_for('student_home') }}">招新公告</a>
+      <a href="{{ url_for('student_apply') }}">在线报名</a>
+      <a href="{{ url_for('student_my') }}">我的申请</a>
+      <a href="{{ url_for('student_publicity') }}">录用公示</a>
+      <a href="{{ url_for('student_notices') }}">通知</a>
+      <a href="{{ url_for('student_profile') }}">个人信息</a>
+    {% elif session.role == 'head' %}
+      <a href="{{ url_for('head_home') }}">工作台</a>
+      <a href="{{ url_for('head_plans') }}">招新计划</a>
+      <a href="{{ url_for('head_interview') }}">面试管理</a>
+      <span class="nav-sep"></span>
+      {# 负责人本身是学生，学生端功能对他同样可用：报名别的部门、查自己的申请、收通知 #}
+      <a href="{{ url_for('student_home') }}">招新公告</a>
+      <a href="{{ url_for('student_apply') }}">在线报名</a>
+      <a href="{{ url_for('student_my') }}">我的申请</a>
+      <a href="{{ url_for('student_notices') }}">通知</a>
+      <a href="{{ url_for('student_profile') }}">个人信息</a>
+    {% else %}
+      <a href="{{ url_for('admin_home') }}">统计报表</a>
+      <a href="{{ url_for('admin_departments') }}">部门管理</a>
+      <a href="{{ url_for('admin_users') }}">账号管理</a>
+      <a href="{{ url_for('admin_batch') }}">批次管理</a>
+    {% endif %}
+  </span>
+  <span class="who">{{ session.real_name }}（{{ {'student':'学生','head':'部门负责人','admin':'管理员'}[session.role] }}）
+    <a href="{{ url_for('change_password') }}">修改密码</a> ·
+    <a href="{{ url_for('logout') }}">退出</a></span>
+</nav>
+{% endif %}
+<div class="container">
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash flash-{{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</div>
+<!-- 多账号支持：会话令牌 _s 由服务端在渲染时注入每个链接与表单（见 app.py 的 url_for 包装），
+     页面不需要任何前端脚本来维持身份。一个标签页 = 一个 _s = 一个登录身份。 -->
+<!-- 证件照点击放大：只读已有图片地址，不参与身份传递 -->
+<script src="{{ url_for('static', filename='photo-viewer.js') }}"></script>
+</body>
+</html>

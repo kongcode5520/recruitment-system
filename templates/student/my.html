@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}我的申请{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>我的申请</h2>
+  {% for a in apps %}
+  <div class="app-item">
+    <div class="app-head">
+      <span class="tag">{{ '第一' if a.preference == 1 else '第二' }}志愿</span>
+      <b>{{ a.dept_name }}</b>
+      <span class="muted">申请编号（受理回执）：{{ a.app_id }}</span>
+      <span class="tag {{ 'tag-green' if a.status == 1 or a.status == 4 else ('tag-red' if a.status == 2 else '') }}">{{ a.status|status_text }}{% if a.status == 5 and a.conclusion %}（{{ a.conclusion }}）{% endif %}</span>
+    </div>
+    <div class="app-body">
+      <p><b>选择原因：</b>{{ a.reason or '—' }}</p>
+      <p><b>个人简介：</b>{{ a.intro or '—' }}</p>
+      <p><b>提交时间：</b>{{ a.submit_time|dtfull }}
+        {% if a.status == 2 %} ｜ <b>不通过原因：</b><span class="danger">{{ a.review_reason }}</span>{% endif %}</p>
+      {% if a.interviews %}
+      <table class="inner">
+        <tr><th>轮次</th><th>面试时间</th><th>地点</th><th>面试官</th><th>评分</th><th>评语</th></tr>
+        {% for iv in a.interviews %}
+        <tr>
+          <td>第 {{ iv.round_no }} 轮</td><td>{{ iv.interview_time|dtfull }}</td>
+          <td>{{ iv.location }}</td><td>{{ iv.interviewer_name }}</td>
+          <td>{% if iv.score is not none %}<b>{{ iv.score }}</b> 分{% else %}待评分{% endif %}</td>
+          <td class="wrap">{{ iv.comment or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p class="center muted">还没有报名记录，去 <a href="{{ url_for('student_apply') }}">在线报名</a> 吧。</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}无权访问{% endblock %}
+{% block content %}
+<div class="card center">
+  <h2>无权访问该页面</h2>
+  <p class="muted">{{ msg }}</p>
+  <div class="mt">
+    {% if session.role == 'head' %}
+      <a class="btn btn-primary" href="{{ url_for('head_home') }}">返回部门工作台</a>
+    {% elif session.role == 'student' %}
+      <a class="btn btn-primary" href="{{ url_for('student_home') }}">返回学生端</a>
+    {% else %}
+      <a class="btn btn-primary" href="{{ url_for('admin_home') }}">返回管理后台</a>
+    {% endif %}
+    <a class="btn" href="{{ url_for('student_home') if session.role in ('student','head') else url_for('login') }}">招新公告</a>
+  </div>
+</div>
+{% endblock %}

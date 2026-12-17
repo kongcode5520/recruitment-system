@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}登录 - 校园部门招新管理系统{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <h1>校园部门招新管理系统</h1>
+  <p class="sub">学生与部门负责人凭学号登录，管理员凭账号登录</p>
+  <form method="post">
+    <label>账号 / 学号</label>
+    <input name="username" required autofocus>
+    <label>密码</label>
+    <input type="password" name="password" required>
+    <button type="submit" class="btn btn-primary btn-block">登 录</button>
+  </form>
+  <p class="center muted">学生账号由学校统一发放（学号 220230~220260 开头），不在本系统注册；
+     忘记密码请联系管理员在「账号管理」中重置为初始密码 jxufe。</p>
+  <p class="demo-tip">
+    <b>多账号同时登录</b>：同一浏览器可开多个标签页，分别登录管理员与部门负责人，
+    各标签页互不影响（身份存服务端，按标签页隔离）。
+  </p>
+  <div class="demo-tip">
+    <b>演示账号</b>：管理员 admin/jxufe · 学生 2202500001~2202500010、2202600001~2202600010/jxufe
+    （25 级与 26 级各 10 人），其中 2202500001~0004 依次兼任宣传部、学习部、文艺部、体育部负责人。<br>
+    学生账号由学校统一发放，登录后可在右上角「修改密码」自助改密；管理员重置密码统一恢复为初始密码 <b>jxufe</b>。
+  </div>
+</div>
+{% endblock %}

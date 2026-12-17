@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}招新计划管理{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h2>发布招新计划</h2>
+  <form method="post" class="grid-form">
+    <label>报名开始时间 *</label><input type="datetime-local" name="start_time" required>
+    <label>报名截止时间 *</label><input type="datetime-local" name="end_time" required>
+    <label>计划招新人数 *（1~50）</label><input type="number" name="quota" min="1" max="50" required>
+    <div class="full"><button class="btn btn-primary btn-block">发布计划</button></div>
+  </form>
+</div>
+<div class="card">
+  <h2>本部门已有计划</h2>
+  <table>
+    <tr><th>批次</th><th>报名窗口</th><th>名额</th><th>已报名</th><th>状态</th><th>操作</th></tr>
+    {% for p in plans %}
+    <tr>
+      <td>{{ p.batch_name }}</td>
+      <td>{{ p.start_time|dtfull }} ~ {{ p.end_time|dtfull }}</td>
+      <td>{{ p.quota }}</td><td>{{ p.applied }}</td>
+      <td><span class="tag {{ 'tag-green' if p.status == '已发布' else '' }}">{{ p.status }}</span></td>
+      <td>
+        <form method="post" action="{{ url_for('head_plan_status', plan_id=p.plan_id) }}" class="inline">
+          <button class="btn btn-sm">{{ '停止报名' if p.status == '已发布' else '重新发布' }}</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="center muted">暂无计划</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

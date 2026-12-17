@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}部门管理{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h2>新建部门</h2>
+  <form method="post" class="grid-form">
+    <label>部门编号 *（D001~D999）</label><input name="dept_id" required>
+    <label>部门名称 *</label><input name="dept_name" required>
+    <label>部门类型</label><input name="dept_type" placeholder="职能部门 / 活动部门">
+    <label>部门简介</label><textarea name="intro" rows="2"></textarea>
+    <label>负责人</label>
+    <select name="head_user_id">
+      <option value="">暂不指定</option>
+      {% for h in heads %}<option value="{{ h.user_id }}">{{ h.real_name }}{% if h.dept_id %}（现属 {{ h.dept_id }}）{% endif %}</option>{% endfor %}
+    </select>
+    <div class="full"><button class="btn btn-primary btn-block">创建部门</button></div>
+  </form>
+</div>
+<div class="card">
+  <h2>部门档案</h2>
+  <table>
+    <tr><th>编号</th><th>名称</th><th>类型</th><th>简介</th><th>负责人</th><th>计划数</th><th>操作</th></tr>
+    {% for d in rows %}
+    <tr>
+      <td class="mono">{{ d.dept_id }}</td><td><b>{{ d.dept_name }}</b></td>
+      <td>{{ d.dept_type or '—' }}</td>
+      <td class="wrap">{{ d.intro or '—' }}</td><td>{{ d.head_name or '未指定' }}</td>
+      <td>{{ d.plan_n }}</td>
+      <td><button type="button" class="btn btn-sm" onclick="toggleDept('{{ d.dept_id }}')">编辑</button></td>
+    </tr>
+    <tr id="dept-edit-{{ d.dept_id }}" class="edit-row" hidden>
+      <td colspan="7">
+        <form method="post" class="grid-form">
+          <input type="hidden" name="edit_id" value="{{ d.dept_id }}">
+          <label>部门名称 *</label><input name="dept_name" value="{{ d.dept_name }}" required>
+          <label>部门类型</label><input name="dept_type" value="{{ d.dept_type or '' }}">
+          <label class="full">部门简介</label>
+          <textarea name="intro" rows="3" class="full"
+                    placeholder="一句话说明这个部门做什么">{{ d.intro or '' }}</textarea>
+          <label>负责人</label>
+          <select name="head_user_id">
+            <option value="">未指定</option>
+            {% for h in heads %}<option value="{{ h.user_id }}" {% if d.head_user_id == h.user_id %}selected{% endif %}>{{ h.real_name }}{% if h.dept_id and h.dept_id != d.dept_id %}（现属 {{ h.dept_id }}）{% endif %}</option>{% endfor %}
+          </select>
+          <div class="full">
+            <button class="btn btn-primary btn-sm">保存修改</button>
+            <button type="button" class="btn btn-sm" onclick="toggleDept('{{ d.dept_id }}')">取消</button>
+          </div>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<script>
+function toggleDept(id) {
+  var tr = document.getElementById('dept-edit-' + id);
+  if (tr) tr.hidden = !tr.hidden;
+}
+</script>
+{% endblock %}

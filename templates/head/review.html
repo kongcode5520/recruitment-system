@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}报名审核{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>报名审核 · {{ plan.dept_name }}</h2>
+  <p class="muted">报名窗口：{{ plan.start_time|dtfull }} ~ {{ plan.end_time|dtfull }} ｜ 名额 {{ plan.quota }} 人。不通过必须填写原因；已审核的申请不可再修改结论。</p>
+  {% for a in apps %}
+  <div class="app-item">
+    <div class="app-head">
+      <span class="tag">{{ '第一' if a.preference == 1 else '第二' }}志愿</span>
+      <b>{{ a.name }}</b><span class="muted">{{ a.sno }} · {{ a.class_name }} · {{ a.gender }} · {{ a.ethnicity or '民族未填' }}</span>
+      <span class="muted">电话 {{ a.phone or '—' }} · QQ {{ a.qq or '—' }}</span>
+      <span class="tag {{ 'tag-green' if a.status == 1 or a.status == 4 else ('tag-red' if a.status == 2 else '') }}">{{ a.status|status_text }}</span>
+      {% if a.photo %}<img class="avatar zoomable" src="{{ url_for('uploaded_file', name=a.photo) }}" alt="照片" title="点击放大查看">{% endif %}
+    </div>
+    <div class="app-body">
+      <p><b>选择该部门的原因：</b>{{ a.reason or '—' }}</p>
+      <p><b>个人简介：</b>{{ a.intro or '—' }}</p>
+      <p class="muted">申请编号 {{ a.app_id }} ｜ 提交于 {{ a.submit_time|dtfull }}
+        {% if a.status == 2 %} ｜ 不通过原因：{{ a.review_reason }}{% endif %}</p>
+      {% if a.status == 0 %}
+      <form method="post" action="{{ url_for('head_review_do') }}" class="review-form">
+        <input type="hidden" name="app_id" value="{{ a.app_id }}">
+        <input type="hidden" name="reason" value="" id="reason-{{ a.app_id }}" disabled>
+        <button name="action" value="1" class="btn btn-sm btn-primary">通过</button>
+        <button name="action" value="2" class="btn btn-sm btn-danger"
+          onclick="var r=prompt('请填写不通过原因：');if(!r){return false;}document.getElementById('reason-{{ a.app_id }}').disabled=false;document.getElementById('reason-{{ a.app_id }}').value=r;">不通过</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}<p class="center muted">该计划暂无报名申请</p>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}录用决策{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>录用决策 · {{ plan.dept_name }}</h2>
+  <p class="muted">系统按各轮面试平均分降序排列，自高分向低分匹配名额（{{ plan.quota }} 人），确认后公示并通知学生。</p>
+
+  {% if published %}
+  <h3>已发布结果</h3>
+  <table>
+    <tr><th>申请编号</th><th>姓名</th><th>班级</th><th>结论</th><th>公示时间</th></tr>
+    {% for r in admitted %}
+    <tr>
+      <td class="mono">{{ r.app_id }}</td><td>{{ r.name }}</td><td>{{ r.class_name }}</td>
+      <td><span class="tag {{ 'tag-green' if r.conclusion == '拟录用' else 'tag-red' }}">{{ r.conclusion }}</span></td>
+      <td>{{ r.published_time|dtfull }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <h3>拟录用名单预览（尚未发布）</h3>
+  <table>
+    <tr><th>排名</th><th>申请编号</th><th>姓名</th><th>班级</th><th>面试轮数</th><th>平均分</th><th>预判结果</th></tr>
+    {% for a in ranked %}
+    <tr>
+      <td>{{ loop.index }}</td><td class="mono">{{ a.app_id }}</td>
+      <td>{{ a.name }}</td><td>{{ a.class_name }}</td>
+      <td>{{ a.rounds }}</td><td><b>{{ a.avg_score }}</b></td>
+      <td><span class="tag {{ 'tag-green' if a.will_admit else 'tag-red' }}">{{ '拟录用' if a.will_admit else '未录用' }}</span></td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="center muted">暂无已完成面试的申请</td></tr>{% endfor %}
+  </table>
+  {% if ranked %}
+  <form method="post" action="{{ url_for('head_recruit_publish', plan_id=plan.plan_id) }}" class="mt">
+    <button class="btn btn-primary">确认并公示录用结果</button>
+    <span class="muted">发布后不可重复发布；拟录用与未录用学生都会收到通知。</span>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

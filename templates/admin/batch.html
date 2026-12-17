@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}批次管理{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>新建招新批次</h2>
+  <form method="post" class="inline-form">
+    <input type="hidden" name="op" value="create">
+    <input name="batch_name" placeholder="如：2027年春季招新" required>
+    <button class="btn btn-primary">创建并开启</button>
+    <span class="muted">同一时间仅一个批次开启，新批次开启后其余自动关闭。</span>
+  </form>
+</div>
+<div class="card">
+  <h2>批次列表</h2>
+  <table>
+    <tr><th>批次名称（可直接改名）</th><th>包含计划数</th><th>状态</th><th>操作</th></tr>
+    {% for b in rows %}
+    <tr>
+      <td>
+        <form method="post" class="inline-form">
+          <input type="hidden" name="op" value="rename">
+          <input type="hidden" name="batch_id" value="{{ b.batch_id }}">
+          <input name="batch_name" value="{{ b.batch_name }}" required>
+          <button class="btn btn-sm">保存名称</button>
+        </form>
+      </td>
+      <td>{{ b.plan_n }}</td>
+      <td><span class="tag {{ 'tag-green' if b.status == '开启' else '' }}">{{ b.status }}</span></td>
+      <td>
+        <form method="post" class="inline">
+          <input type="hidden" name="op" value="toggle">
+          <input type="hidden" name="batch_id" value="{{ b.batch_id }}">
+          <button class="btn btn-sm">{{ '关闭' if b.status == '开启' else '开启' }}</button>
+        </form>
+        <form method="post" class="inline"
+              onsubmit="return confirm('确定删除这个批次？删除后不可恢复。');">
+          <input type="hidden" name="op" value="delete">
+          <input type="hidden" name="batch_id" value="{{ b.batch_id }}">
+          <button class="btn btn-sm btn-danger">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted mt">说明：批次下有招新计划时不能删除，需先删除该批次下的计划；
+     同一时间只有一个批次可以处于「开启」状态。</p>
+</div>
+{% endblock %}

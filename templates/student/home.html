@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}招新公告{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>招新公告</h2>
+  <p class="muted">以下为已发布批次的各部门招新计划。报名请进入「在线报名」，支持第一、第二志愿。</p>
+  <table>
+    <tr><th>部门</th><th>类型</th><th>计划简介</th><th>报名时间窗口</th><th>名额</th><th>已报名</th><th>状态</th></tr>
+    {% for p in plans %}
+    <tr>
+      <td><b>{{ p.dept_name }}</b>（{{ p.dept_id }}）</td>
+      <td>{{ p.dept_type }}</td>
+      <td class="wrap">{{ p.intro }}</td>
+      <td>{{ p.start_time|dtfull }} ~ {{ p.end_time|dtfull }}</td>
+      <td>{{ p.quota }}</td>
+      <td>{{ p.applied }}</td>
+      <td>
+        {% if p.start_time <= now <= p.end_time %}
+          <span class="tag tag-green">报名中</span>
+        {% elif now < p.start_time %}<span class="tag">未开始</span>
+        {% else %}<span class="tag tag-red">已截止</span>{% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="center muted">暂无已发布的招新计划</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

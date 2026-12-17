@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}负责人工作台{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ dept.dept_name }} · 工作台</h2>
+  <p class="muted">{{ dept.intro }}</p>
+  <table>
+    <tr><th>招新计划</th><th>报名窗口</th><th>名额</th><th>待审核</th><th>已通过</th><th>待评分</th><th>已面试</th><th>已录用</th><th>操作</th></tr>
+    {% for p in plans %}
+    <tr>
+      <td>{{ p.batch_name }}</td>
+      <td>{{ p.start_time|dt }} ~ {{ p.end_time|dt }}</td>
+      <td>{{ p.quota }}</td>
+      <td>{{ p.pending }}</td><td>{{ p.passed }}</td>
+      <td>{{ p.interview_wait }}</td><td>{{ p.interviewed }}</td>
+      <td>{{ p.admitted }}/{{ p.quota }}</td>
+      <td class="ops">
+        <a href="{{ url_for('head_review', plan_id=p.plan_id) }}">审核</a>
+        <a href="{{ url_for('head_recruit', plan_id=p.plan_id) }}">录用决策</a>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="9" class="center muted">还没有招新计划，去「招新计划」页发布一个</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

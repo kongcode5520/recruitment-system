@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}个人信息{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:0 auto">
+  <h2>个人信息</h2>
+  <p class="muted">账号由学校统一发放（学号 {{ stu.sno }}）。学号、姓名由学校录入，不可修改；
+     其余信息请本人如实补充——这些内容会显示在你报名部门的审核页。</p>
+  <form method="post" enctype="multipart/form-data">
+    <label>学号（不可修改）</label>
+    <input value="{{ stu.sno }}" disabled class="mono">
+    <label>姓名（不可修改）</label>
+    <input value="{{ stu.name }}" disabled>
+    <label>性别 *</label>
+    <select name="gender" required>
+      <option value="男" {% if stu.gender == '男' %}selected{% endif %}>男</option>
+      <option value="女" {% if stu.gender == '女' %}selected{% endif %}>女</option>
+    </select>
+    <label>民族</label>
+    <input name="ethnicity" value="{{ stu.ethnicity or '' }}">
+    <label>出生年月（YYYY-MM-DD）</label>
+    <input name="birth" value="{{ stu.birth or '' }}" placeholder="2007-03-05">
+    <label>籍贯</label>
+    <input name="hometown" value="{{ stu.hometown or '' }}" placeholder="江西南昌">
+    <label>班级</label>
+    <input name="class_name" value="{{ stu.class_name or '' }}" placeholder="软件2501班">
+    <label>QQ</label>
+    <input name="qq" value="{{ stu.qq or '' }}">
+    <label>联系电话（11 位）</label>
+    <input name="phone" value="{{ stu.phone or '' }}">
+    <label>证件照（jpg/png，可选）</label>
+    <input type="file" name="photo" accept=".jpg,.jpeg,.png">
+    {% if stu.photo %}
+      <p class="muted">已上传：<span class="mono">{{ stu.photo }}</span></p>
+      <div class="photo-frame">
+        <img class="zoomable" src="{{ url_for('uploaded_file', name=stu.photo) }}" alt="证件照" title="点击放大查看">
+      </div>
+    {% endif %}
+    <button class="btn btn-primary">保存</button>
+  </form>
+</div>
+{% endblock %}

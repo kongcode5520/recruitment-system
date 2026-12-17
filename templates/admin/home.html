@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}统计报表{% endblock %}
+{% block content %}
+<div class="stat-row">
+  <div class="stat"><div class="num">{{ totals.students }}</div><div class="lbl">注册学生</div></div>
+  <div class="stat"><div class="num">{{ totals.apps }}</div><div class="lbl">报名申请</div></div>
+  <div class="stat"><div class="num">{{ totals.admitted }}</div><div class="lbl">拟录用</div></div>
+  <div class="stat"><div class="num">{{ totals.heads }}</div><div class="lbl">部门负责人</div></div>
+  <div class="stat"><div class="num">{{ batch.batch_name if batch else '—' }}</div>
+    <div class="lbl">当前批次（{{ batch.status if batch else '无' }}）</div></div>
+</div>
+<div class="card">
+  <h2>按部门统计</h2>
+  <table>
+    <tr><th>部门</th><th>类型</th><th>报名人数</th><th>审核通过</th><th>通过率</th><th>进入面试</th><th>拟录用</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><b>{{ r.dept_name }}</b>（{{ r.dept_id }}）</td><td>{{ r.dept_type }}</td>
+      <td>{{ r.applied }}</td><td>{{ r.passed or 0 }}</td><td>{{ r.pass_rate }}%</td>
+      <td>{{ r.interviewed_n or 0 }}</td><td>{{ r.admitted or 0 }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

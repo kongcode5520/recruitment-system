@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}账号管理{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>批量导入学生账号</h2>
+  <p class="muted">学生账号由学校统一发放，<b>不在系统内自行注册</b>。每行一个学生：
+     <b>学号 姓名 性别 班级(可选)</b>，空格或逗号分隔。学号规则：<b>2202 + 年级末位 + 0 + 序号</b>，
+     在校为 23~26 级（如 25 级 2202504194、26 级 2202600123），序号支持 4~5 位，
+     全系统可容纳 4 万以上账号。初始密码统一为 <b>jxufe</b>，学生登录后请自行修改。</p>
+  <form method="post">
+    <input type="hidden" name="op" value="import_students">
+    <textarea name="students" rows="6" placeholder="2202504194 张伟 男 软件2501班&#10;2202600123 李华 男 软件2602班" style="width:100%"></textarea>
+    <button class="btn btn-primary">导入名单</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>按学号检索</h2>
+  <p class="muted">负责人本身就是学生，只是多了本部门的管理权限——他仍然用学号登录，
+    可以正常报名其他部门、查看自己的申请与公示。因此负责人只能从<b>已有学籍的学生</b>中任命，
+    不能凭空新建账号。</p>
+  <form method="post" class="inline-form">
+    <input name="sno" list="student_snos" placeholder="输入学号检索（220230~220260 开头）"
+           required pattern="2202[3-6]0\d{4,5}" maxlength="11" style="width:230px">
+    <datalist id="student_snos">
+      {% for c in candidates %}
+      <option value="{{ c.sno }}">{{ c.real_name }}{% if c.role == 'head' %}（现任 {{ c.dept_name }} 负责人）{% endif %}</option>
+      {% endfor %}
+    </datalist>
+    <span id="sno_preview" class="muted" style="min-width:130px;display:inline-block"></span>
+    <select name="dept_id">
+      <option value="">负责部门（任命时必选）</option>
+      {% for d in depts %}<option value="{{ d.dept_id }}">{{ d.dept_name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" name="op" value="set_head">任命为负责人</button>
+    <button class="btn" name="op" value="reset_pwd">重置密码</button>
+  </form>
+  <p class="muted">两个动作共用同一个学号：<b>任命</b>需要同时选部门；<b>重置密码</b>不需要选部门，
+    密码恢复为初始密码 <b>jxufe</b>。账号很多时提示列表只显示前 300 条——
+    直接输入完整学号即可，后端按学号精确查找，不依赖提示列表。</p>
+  <script>
+  /* 输入学号即时显示对应姓名——纯提示，不影响提交（后端会再次校验学号存在） */
+  (function () {
+    var inp = document.querySelector('input[name="sno"]');
+    var out = document.getElementById('sno_preview');
+    if (!inp || !out) return;
+    inp.addEventListener('input', function () {
+      var v = inp.value.trim();
+      var opt = document.querySelector('#student_snos option[value="' + v + '"]');
+      out.textContent = opt ? '→ ' + opt.textContent : '';
+    });
+  })();
+  </script>
+</div>
+
+<div class="card">
+  <h2>用户列表 <span class="muted">共 {{ total }} 个账号</span></h2>
+  <!-- 会话令牌用隐藏字段随表单提交：部分浏览器内核会替换 GET 表单 action 里
+       已有的查询参数（实测丢 _s），hidden 字段则任何浏览器都必然提交 -->
+  <form method="get" class="inline-form" action="{{ url_for('admin_users') }}">
+    <input type="hidden" name="_s" value="{{ session['_sid'] }}">
+    <input name="q" value="{{ q }}" placeholder="按学号/姓名搜索" style="width:200px">
+    <select name="role">
+      <option value="">全部角色</option>
+      <option value="student" {% if role_sel == 'student' %}selected{% endif %}>学生</option>
+      <option value="head" {% if role_sel == 'head' %}selected{% endif %}>部门负责人</option>
+      <option value="admin" {% if role_sel == 'admin' %}selected{% endif %}>管理员</option>
+    </select>
+    <button class="btn btn-sm">筛选</button>
+  </form>
+  <table>
+    <tr><th>账号/学号</th><th>姓名</th><th>角色</th><th>负责部门</th><th>权限调整</th><th>重置密码</th></tr>
+    {% for u in rows %}
+    <tr>
+      <td class="mono">{{ u.username }}</td><td>{{ u.real_name }}</td>
+      <td>
+        {{ {'student':'学生','head':'部门负责人','admin':'管理员'}[u.role] }}
+        {% if u.role != 'admin' and not u.sno %}<span class="tag tag-red">缺学籍</span>{% endif %}
+      </td>
+      <td>{{ u.dept_name or '—' }}</td>
+      <td>
+        {% if u.role == 'admin' %}
+          <span class="muted">—</span>
+        {% else %}
+        <form method="post" class="inline-form">
+          <input type="hidden" name="op" value="set_head">
+          <input type="hidden" name="user_id" value="{{ u.user_id }}">
+          <select name="dept_id" required>
+            <option value="">选择部门</option>
+            {% for d in depts %}
+            <option value="{{ d.dept_id }}" {% if u.dept_id == d.dept_id %}selected{% endif %}>{{ d.dept_name }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-sm">{{ '调整部门' if u.role == 'head' else '设为负责人' }}</button>
+        </form>
+        {% if u.role == 'head' %}
+        <form method="post" class="inline-form">
+          <input type="hidden" name="op" value="demote">
+          <input type="hidden" name="user_id" value="{{ u.user_id }}">
+          <button class="btn btn-sm btn-danger">撤销权限</button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </td>
+      <td>
+        <form method="post" class="inline-form">
+          <input type="hidden" name="op" value="reset_pwd">
+          <input type="hidden" name="user_id" value="{{ u.user_id }}">
+          <button class="btn btn-sm">重置密码</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="center mt">
+    {% if pages > 1 %}
+    <a class="btn btn-sm" href="{{ url_for('admin_users', page=1, q=q, role=role_sel) }}">首页</a>
+    <a class="btn btn-sm" href="{{ url_for('admin_users', page=page-1, q=q, role=role_sel) }}">上一页</a>
+    <span class="muted">第 {{ page }} / {{ pages }} 页</span>
+    <a class="btn btn-sm" href="{{ url_for('admin_users', page=page+1, q=q, role=role_sel) }}">下一页</a>
+    <a class="btn btn-sm" href="{{ url_for('admin_users', page=pages, q=q, role=role_sel) }}">末页</a>
+    {% endif %}
+  </div>
+  <p class="muted mt">说明：<b>任命</b>与<b>重置密码</b>都支持两种方式——上方按学号检索（输入时即时显示姓名），
+     或在下方列表中直接点对应按钮。任命与撤销都<b>即时生效</b>，无需对方重新登录；一个部门只保留一位负责人，
+     任命新人时原负责人<b>自动恢复为普通学生</b>，其学籍、报名记录、通知全部保留。</p>
+</div>
+{% endblock %}
